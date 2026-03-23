@@ -488,8 +488,8 @@ function renderNotebooks() {
             <div class="notebook-header">
                 <i data-lucide="${item.icon}"></i>
                 <div class="notebook-links">
-                    <a href="${item.github}" target="_blank" rel="noopener noreferrer" title="View on GitHub"><i data-lucide="github"></i></a>
-                    <a href="${item.colab}" target="_blank" rel="noopener noreferrer" title="Open in Colab"><i data-lucide="external-link"></i></a>
+                    <a href="${item.github}" target="_blank" rel="noopener noreferrer" title="View on GitHub" aria-label="View notebook source on GitHub"><i data-lucide="github"></i></a>
+                    <a href="${item.colab}" target="_blank" rel="noopener noreferrer" title="Open in Colab" aria-label="Open notebook in Google Colab"><i data-lucide="external-link"></i></a>
                 </div>
             </div>
             <h3>${translations[currentLang][item.titleKey] || item.titleKey}</h3>
@@ -583,28 +583,6 @@ function renderCertificates() {
         })
         .join("");
 
-    certGrid.innerHTML = certificateItems.map(cert => {
-        const label = translations[currentLang][cert.labelKey] || "";
-        const issuerLabel = translations[currentLang].cert_issuer;
-        const yearLabel = translations[currentLang].cert_year;
-        const credentialLabel = translations[currentLang].cert_credential;
-        const action = cert.credentialUrl
-            ? `<a href="${cert.credentialUrl}" target="_blank" rel="noopener noreferrer" class="cert-link">${translations[currentLang].cert_link}</a>`
-            : `<span class="cert-muted">${translations[currentLang].cert_on_request}</span>`;
-
-        return `
-            <article class="cert-card">
-                <i data-lucide="${cert.icon}" class="cert-icon"></i>
-                <h3>${cert.name}</h3>
-                <span>${label}</span>
-                <div class="cert-meta">
-                    <p><strong>${issuerLabel}:</strong> ${cert.issuer}</p>
-                    <p><strong>${yearLabel}:</strong> ${cert.year}</p>
-                    <p><strong>${credentialLabel}:</strong> ${action}</p>
-                </div>
-            </article>
-        `;
-    }).join("");
 }
 
 function renderDynamicSections() {
@@ -802,7 +780,9 @@ function setLanguage(lang) {
     localStorage.setItem("portfolio-lang", lang);
     
     document.querySelectorAll(".lang-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.getAttribute("data-lang") === lang);
+        const isActive = btn.getAttribute("data-lang") === lang;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     });
 }
 
@@ -837,7 +817,7 @@ const modalOverlay = modal.querySelector(".modal-overlay");
 function openProjectModal(projectId) {
     const details = projectDetails[projectId][currentLang];
     modalBody.innerHTML = `
-        <h2>${details.title}</h2>
+        <h2 id="project-modal-title">${details.title}</h2>
         <p>${details.overview}</p>
         <h4>${translations[currentLang].modal_methodology}</h4>
         <p>${details.methodology}</p>
@@ -851,7 +831,18 @@ function openProjectModal(projectId) {
         </ul>
     `;
     modal.classList.add("active");
+    modal.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
+    const modalContent = modal.querySelector(".modal-content");
+    if (modalContent) {
+        modalContent.focus();
+    }
+}
+
+function closeProjectModal() {
+    modal.classList.remove("active");
+    modal.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "auto";
 }
 
 document.addEventListener("click", e => {
@@ -859,8 +850,7 @@ document.addEventListener("click", e => {
         openProjectModal(e.target.getAttribute("data-project"));
     }
     if (e.target.closest(".modal-close") || e.target.classList.contains("modal-overlay")) {
-        modal.classList.remove("active");
-        document.body.style.overflow = "auto";
+        closeProjectModal();
     }
 });
 
@@ -920,7 +910,9 @@ const navObserver = new IntersectionObserver((entries) => {
         if (entry.isIntersecting) {
             const id = entry.target.getAttribute("id");
             navItems.forEach(link => {
-                link.classList.toggle("active-link", link.getAttribute("href") === `#${id}`);
+                const isActive = link.getAttribute("href") === `#${id}`;
+                link.classList.toggle("active-link", isActive);
+                link.setAttribute("aria-current", isActive ? "page" : "false");
             });
         }
     });
@@ -931,11 +923,67 @@ navSections.forEach(section => navObserver.observe(section));
 // Mobile menu toggle logic
 const menuToggle = document.getElementById("mobile-menu");
 const navLinks = document.querySelector(".nav-links");
+const navWrapper = document.getElementById("primary-navigation-wrapper");
+
+function openMobileMenu() {
+    if (!menuToggle || !navLinks || !navWrapper) {
+        return;
+    }
+    navWrapper.classList.add("active");
+    navLinks.classList.add("active");
+    menuToggle.setAttribute("aria-expanded", "true");
+    menuToggle.setAttribute("aria-label", "Close menu");
+}
+
+function closeMobileMenu() {
+    if (!menuToggle || !navLinks || !navWrapper) {
+        return;
+    }
+    navWrapper.classList.remove("active");
+    navLinks.classList.remove("active");
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute("aria-label", "Open menu");
+}
+
+function toggleMobileMenu() {
+    if (!navWrapper || !navWrapper.classList) {
+        return;
+    }
+    if (navWrapper.classList.contains("active")) {
+        closeMobileMenu();
+    } else {
+        openMobileMenu();
+    }
+}
+
 if (menuToggle) {
     menuToggle.addEventListener("click", () => {
-        navLinks.classList.toggle("active");
+        toggleMobileMenu();
+    });
+
+    navLinks.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", () => {
+            if (window.innerWidth <= 992) {
+                closeMobileMenu();
+            }
+        });
+    });
+
+    document.addEventListener("click", (event) => {
+        if (!navWrapper.contains(event.target) && !menuToggle.contains(event.target)) {
+            closeMobileMenu();
+        }
     });
 }
+
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+        if (modal.classList.contains("active")) {
+            closeProjectModal();
+        }
+        closeMobileMenu();
+    }
+});
 
 // Contact Form Handling (Formspree)
 const contactForm = document.getElementById("contact-form");
